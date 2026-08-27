@@ -1,0 +1,12 @@
+# Exemple de configuration serveur WireGuard
+# Copier vers wg0.conf et remplacer les valeurs par les vraies clés générées avec `wg genkey`
+# NE JAMAIS commit le fichier wg0.conf réel (voir .gitignore)
+
+[Interface]
+PrivateKey = <SERVER_PRIVATE_KEY_ICI>
+Address = 10.8.0.1/24
+ListenPort = 51820
+
+[Peer]
+PublicKey = <CLIENT_PUBLIC_KEY_ICI>
+AllowedIPs = 10.8.0.2/32
