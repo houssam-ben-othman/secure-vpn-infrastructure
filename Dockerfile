@@ -1,5 +1,11 @@
+# Start from Ubuntu
 FROM ubuntu:22.04
 
-RUN apt update && apt install -y wireguard iproute2 iptables
+# Install the VPN tools
+RUN apt update && apt install -y --no-install-recommends wireguard-tools iproute2 iptables
 
-CMD wg-quick up wg0 && sleep infinity
+# Add our script
+COPY entrypoint.sh /entrypoint.sh
+
+# Run our script
+CMD ["bash", "/entrypoint.sh"]
