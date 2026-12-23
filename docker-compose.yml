@@ -1,3 +1,4 @@
+name: wireguard-docker
 services:
   wireguard:
     build: .
@@ -8,6 +9,8 @@ services:
       - /dev/net/tun
     network_mode: host
     restart: unless-stopped
+    volumes:
+      - /etc/wireguard/wg0.conf:/etc/wireguard/wg0.conf:ro
   node-exporter:
     image: prom/node-exporter:latest
     container_name: node-exporter
