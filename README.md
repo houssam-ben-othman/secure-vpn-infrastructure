@@ -79,8 +79,8 @@ Rather than assume Kubernetes was not needed, I tested it directly. I installed 
 ```bash
 git clone git@github.com:houssam-ben-othman/secure-vpn-infrastructure.git
 cd secure-vpn-infrastructure
-cp wg0.conf.example wg0.conf
-# edit wg0.conf with your own keys (wg genkey)
+sudo install -D -m 600 wg0.conf.example /etc/wireguard/wg0.conf
+# edit /etc/wireguard/wg0.conf with your own keys (wg genkey)
 sudo docker compose up -d
 ```
 
