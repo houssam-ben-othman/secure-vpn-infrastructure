@@ -1,95 +1,134 @@
 # Secure VPN Infrastructure
 
-I built this VPN myself, from scratch: WireGuard running in Docker, on a Cloud VM that I configured and secured by hand. Prometheus and Grafana run on top so I can actually see what the server is doing.
+![CI](https://github.com/houssam-ben-othman/secure-vpn-infrastructure/actions/workflows/ci.yml/badge.svg)
 
-[Watch the demo](PLACEHOLDER_LIEN_VIDEO): my IP changing live, the tunnel working, the dashboard updating in real time.
+I built this VPN from scratch to learn how networks, Linux, Docker and security work together. WireGuard runs in Docker on a small cloud server, and Prometheus and Grafana show me what the server is doing.
 
----
+**Start here:** [Security review](docs/SECURITY-REVIEW.md), the security problems I found in my own project and how I fixed them.
 
-## What this project includes
+## What it includes
 
-- A working, encrypted VPN tunnel. I did not just assume it was encrypted, I checked it with Wireshark.
-- A server that is actually hardened: SSH keys only, a firewall that only opens the ports it needs, fail2ban against brute-force attempts, and automatic security updates.
+- An encrypted VPN tunnel, checked with Wireshark.
+- A hardened server: SSH keys only, a restricted firewall, fail2ban and automatic security updates.
 - Everything running through Docker Compose: WireGuard, Prometheus and Grafana, all managed together.
-- Live monitoring dashboards in Grafana.
-- A tested answer to "why not Kubernetes": I actually tried it, it crashed the server, and I explain why below instead of skipping the question.
+- Monitoring reachable only through the VPN.
+- A CI that looks for secrets and mistakes before each merge.
+- A tested answer to "why not Kubernetes": I tried it, it crashed the server, and I explain why below.
 
 ## Architecture
 
 ```
-┌─────────────┐      Encrypted tunnel (UDP 51820)        ┌──────────────────────────┐
-│   Client    │ ◀─────────────────────────────────────▶ │   GCP server (e2-micro)  │
-│   (Windows) │                                          │   Ubuntu 22.04 LTS       │
-│   10.8.0.2  │                                          │   Docker Compose:        │
-└─────────────┘                                          │   - WireGuard (10.8.0.1) │
-                                                         │   - Node Exporter        │
-                                                         │   - Prometheus           │
-                                                         │   - Grafana              │
-                                                         └──────────────────────────┘
+┌─────────────┐    Encrypted tunnel      ┌───────────────────────────────────────┐
+│   Client    │      (UDP 51820)         │  GCP server (e2-micro)                │
+│  (Windows)  │ ◀─────────────────────▶ │  Ubuntu 22.04 LTS                     │
+│  10.8.0.2   │                          │                                       │
+└─────────────┘                          │  Docker Compose:                      │
+                                         │  - WireGuard      10.8.0.1            │
+                                         │  - Grafana        VPN clients only    │
+                                         │  - Prometheus     server only         │
+                                         │  - node-exporter  server only         │
+                                         └───────────────────────────────────────┘
 ```
 
 ## Tools used
 
 | Category | Tools |
 |---|---|
-| VPN | WireGuard (Curve25519 encryption, UDP) |
-| Infrastructure | Google Cloud Platform (Compute Engine, e2-micro) |
+| VPN | WireGuard (Curve25519 key exchange, UDP) |
+| Cloud | Google Cloud (Compute Engine) |
 | Containers | Docker, Docker Compose |
-| Monitoring | Prometheus, Grafana, Node Exporter |
-| Security | SSH key-only auth, restricted firewall, fail2ban, IAM |
+| Monitoring | Prometheus, Grafana, node-exporter |
+| Security | SSH through Google IAP, restricted firewall, fail2ban, gitleaks, hadolint |
 | Validation | Wireshark, to confirm the encryption actually works |
+| CI | GitHub Actions |
 
-## Security
+## Security choices
 
 I wanted a VPN that is genuinely difficult to break into, not just one that works. So:
 
-- Password login over SSH is disabled. Keys only.
-- The firewall only allows the traffic the project actually needs.
-- fail2ban bans anyone trying to brute-force the SSH port.
+- Only the VPN port is open to the Internet. SSH goes through Google IAP, with keys only.
+- fail2ban bans anyone trying to brute-force SSH.
 - Security updates apply automatically.
-- No secrets are stored in this repository. See `.gitignore` and `wg0.conf.example` for how that is handled.
+- The private key stays on the server. It is not in Git or in the Docker image.
+- Monitoring is not exposed to the Internet.
+- Image versions are pinned, so updates are my decision.
+- `main` is protected: every change needs a pull request and a passing CI.
 
 ## Monitoring
 
 I imported the "Node Exporter Full" dashboard into Grafana to track CPU, RAM, disk usage and network traffic, including the `wg0` tunnel interface itself.
 
-![Grafana dashboard](PLACEHOLDER_SCREENSHOT_GRAFANA)
-
 ## Kubernetes: tested, and not used here
 
-Rather than assume Kubernetes was not needed, I tested it directly. I installed k3s on the same VM, and it crashed: 1GB of RAM was not enough once WireGuard and the monitoring stack were already running. I diagnosed the crash, cleaned everything up properly, and confirmed that the Docker Compose stack recovered on its own afterward, thanks to `restart: unless-stopped`. The full explanation is in [documentation-technique.md](documentation-technique.md#bloc-8).
+Rather than assume Kubernetes was not needed, I tested it directly. I installed k3s on the same VM, and it crashed: 1 GB of RAM was not enough once WireGuard and the monitoring stack were already running. I removed it, and the Docker Compose stack recovered on its own afterward, thanks to `restart: unless-stopped`. The full explanation is in the [technical documentation](documentation-technique.md).
 
 ## Repository structure
 
 ```
 .
-├── README.md
-├── Dockerfile
-├── docker-compose.yml
-├── prometheus.yml
-├── wg0.conf.example
-├── .gitignore
-├── documentation-technique.md
-└── docs/
-    └── screenshots/
+├── .github/workflows/ci.yml    Automatic checks on each pull request
+├── docs/
+│   ├── SECURITY-REVIEW.md      Problems found and how they were fixed
+│   └── screenshots/            Images used in the documentation
+├── Dockerfile                  Builds the WireGuard image
+├── entrypoint.sh               Starts the VPN and closes it properly
+├── docker-compose.yml          Runs the four services together
+├── prometheus.yml              Tells Prometheus what to measure
+├── wg0.conf.example            VPN config example, without real keys
+├── documentation-technique.md  Detailed notes on each step
+├── .gitignore                  Files that must never be published
+├── LICENSE                     MIT license
+└── README.md                   This page
 ```
 
-## Reproducing this project
+## Run it yourself
+
+You need an Ubuntu server with Docker, and UDP port 51820 open in its firewall.
 
 ```bash
-git clone git@github.com:houssam-ben-othman/secure-vpn-infrastructure.git
+git clone https://github.com/houssam-ben-othman/secure-vpn-infrastructure.git
 cd secure-vpn-infrastructure
-sudo install -D -m 600 wg0.conf.example /etc/wireguard/wg0.conf
-# edit /etc/wireguard/wg0.conf with your own keys (wg genkey)
+```
+
+**1. Let the server forward the VPN traffic.** Add this line to `/etc/sysctl.conf`:
+
+```
+net.ipv4.ip_forward=1
+```
+
+Then apply it, and hide the VPN clients behind the server's address (replace `ens4` with your network interface):
+
+```bash
+sudo sysctl -p
+sudo iptables -t nat -A POSTROUTING -o ens4 -j MASQUERADE
+sudo apt install iptables-persistent   # keeps the rule after a reboot
+```
+
+**2. Create the VPN config**, then add your own keys (`wg genkey`):
+
+```bash
+sudo mkdir -p /etc/wireguard
+sudo cp wg0.conf.example /etc/wireguard/wg0.conf
+sudo chmod 600 /etc/wireguard/wg0.conf
+sudo nano /etc/wireguard/wg0.conf
+```
+
+**3. Start everything:**
+
+```bash
 sudo docker compose up -d
 ```
 
+Once connected to the VPN, open `http://10.8.0.1:3000` and change the default Grafana password.
+
 ## Full documentation
 
-The detailed write-up, including the reasoning behind each choice and every issue I ran into along the way, is available in [documentation-technique.md](documentation-technique.md).
+The detailed write-up, including the reasoning behind each choice and the issues I ran into along the way, is available in the [technical documentation](documentation-technique.md).
 
-## How this project was built
+## How I built it
 
-I am a first-year engineering student, and I built this project through self-directed learning, using Claude (Anthropic) as a tutor rather than a shortcut. Every step started with theory, followed by questions to check that I actually understood it, and I validated each action manually before applying it to the live infrastructure. The incidents documented in this repository (the Kubernetes crash, a Docker networking conflict, an SSH configuration mistake) were diagnosed and fixed by me.
+I am a first-year engineering student, and I built this project through self-directed learning, using Claude (Anthropic) as a tutor rather than a shortcut. It explained the theory, asked me questions to check that I actually understood, and reviewed my work. I ran and tested every step myself on the live server, and we worked through the incidents together.
 
-One rule was respected throughout the project: no private key, password, or secret was ever shared with the assistant, only public keys, file permissions, or masked output when needed. This reflects the same security discipline applied to the server itself.
+## Status
+
+v1 is almost finished. Next idea: rebuild the server automatically with Terraform.
