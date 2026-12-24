@@ -12,7 +12,7 @@ services:
     volumes:
       - /etc/wireguard/wg0.conf:/etc/wireguard/wg0.conf:ro
   node-exporter:
-    image: prom/node-exporter:latest
+    image: prom/node-exporter:v1.12.1
     container_name: node-exporter
     restart: unless-stopped
     network_mode: host
@@ -27,7 +27,7 @@ services:
       - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
       - '--web.listen-address=127.0.0.1:9100'
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.14.0
     container_name: prometheus
     restart: unless-stopped
     network_mode: host
@@ -38,7 +38,7 @@ services:
       - '--storage.tsdb.path=/prometheus'
       - '--web.listen-address=127.0.0.1:9090'
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:13.2.0
     container_name: grafana
     restart: unless-stopped
     network_mode: host
