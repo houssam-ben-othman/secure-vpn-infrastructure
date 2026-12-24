@@ -18,17 +18,27 @@ I built this VPN from scratch to learn how networks, Linux, Docker and security 
 ## Architecture
 
 ```
-┌─────────────┐    Encrypted tunnel      ┌───────────────────────────────────────┐
-│   Client    │      (UDP 51820)         │  GCP server (e2-micro)                │
-│  (Windows)  │ ◀─────────────────────▶ │  Ubuntu 22.04 LTS                     │
-│  10.8.0.2   │                          │                                       │
-└─────────────┘                          │  Docker Compose:                      │
-                                         │  - WireGuard      10.8.0.1            │
-                                         │  - Grafana        VPN clients only    │
-                                         │  - Prometheus     server only         │
-                                         │  - node-exporter  server only         │
-                                         └───────────────────────────────────────┘
+┌─────────────┐    Encrypted tunnel       ┌───────────────────────────────────────┐
+│   Client    │      (UDP 51820)          │  GCP server (e2-micro)                │
+│  (Windows)  │ ◀─────────────────────▶  │  Ubuntu 22.04 LTS                     │
+│  10.8.0.2   │                           │                                       │
+└─────────────┘                           │  Docker Compose:                      │
+                                          │  - WireGuard      10.8.0.1            │
+                                          │  - Grafana        VPN clients only    │
+                                          │  - Prometheus     server only         │
+                                          │  - node-exporter  server only         │
+                                          └───────────────────────────────────────┘
 ```
+
+## Demo
+
+Without the VPN:
+
+![IP without the VPN](docs/screenshots/ip-off.png)
+
+With the VPN:
+
+![IP with the VPN](docs/screenshots/ip-on.png)
 
 ## Tools used
 
@@ -58,9 +68,11 @@ I wanted a VPN that is genuinely difficult to break into, not just one that work
 
 I imported the "Node Exporter Full" dashboard into Grafana to track CPU, RAM, disk usage and network traffic, including the `wg0` tunnel interface itself.
 
+![Grafana dashboard](docs/screenshots/grafana.png)
+
 ## Kubernetes: tested, and not used here
 
-Rather than assume Kubernetes was not needed, I tested it directly. I installed k3s on the same VM, and it crashed: 1 GB of RAM was not enough once WireGuard and the monitoring stack were already running. I removed it, and the Docker Compose stack recovered on its own afterward, thanks to `restart: unless-stopped`. The full explanation is in the [technical documentation](documentation-technique.md).
+Rather than assume Kubernetes was not needed, I tested it directly. I installed k3s on the same VM, and it crashed: 1 GB of RAM was not enough once WireGuard and the monitoring stack were already running. I removed it, and the Docker Compose stack recovered on its own afterward, thanks to `restart: unless-stopped`. The full explanation is in the [technical documentation](docs/technical-documentation.md).
 
 ## Repository structure
 
@@ -69,13 +81,13 @@ Rather than assume Kubernetes was not needed, I tested it directly. I installed 
 ├── .github/workflows/ci.yml    Automatic checks on each pull request
 ├── docs/
 │   ├── SECURITY-REVIEW.md      Problems found and how they were fixed
+│   ├── technical-documentation.md  Detailed notes on each step
 │   └── screenshots/            Images used in the documentation
 ├── Dockerfile                  Builds the WireGuard image
 ├── entrypoint.sh               Starts the VPN and closes it properly
 ├── docker-compose.yml          Runs the four services together
 ├── prometheus.yml              Tells Prometheus what to measure
 ├── wg0.conf.example            VPN config example, without real keys
-├── documentation-technique.md  Detailed notes on each step
 ├── .gitignore                  Files that must never be published
 ├── LICENSE                     MIT license
 └── README.md                   This page
@@ -123,7 +135,7 @@ Once connected to the VPN, open `http://10.8.0.1:3000` and change the default Gr
 
 ## Full documentation
 
-The detailed write-up, including the reasoning behind each choice and the issues I ran into along the way, is available in the [technical documentation](documentation-technique.md).
+The detailed write-up, including the reasoning behind each choice and the issues I ran into along the way, is available in the [technical documentation](docs/technical-documentation.md).
 
 ## How I built it
 
