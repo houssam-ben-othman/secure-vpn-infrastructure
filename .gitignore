@@ -1,4 +1,4 @@
-# === Secrets WireGuard — NE JAMAIS COMMIT ===
+# === WireGuard secrets: NEVER COMMIT ===
 wg0.conf
 *.conf
 !*.conf.example
@@ -6,34 +6,34 @@ privatekey
 publickey
 *.key
 
-# === Clés SSH privées ===
+# === Private SSH keys ===
 id_rsa
 id_ed25519
 id_ecdsa
 *.pem
 *.ppk
 
-# === Certificats ===
+# === Certificates ===
 *.crt
 *.p12
 *.pfx
 
-# === Credentials Git ===
+# === Git credentials ===
 .git-credentials
 .netrc
 
-# === Variables d'environnement / secrets divers ===
+# === Environment variables and other secrets ===
 .env
 .env.*
 secrets/
 private/
 
-# === Fichiers temporaires d'éditeurs ===
+# === Temporary editor files ===
 *.swp
 *~
 *.bak
 
-# === Fichiers système ===
+# === System files ===
 .DS_Store
 Thumbs.db
 
