@@ -143,4 +143,4 @@ I am a first-year engineering student, and I built this project through self-dir
 
 ## Status
 
-v1 is almost finished. Next idea: rebuild the server automatically with Terraform.
+v1 is finished. Next idea: rebuild the server automatically with Terraform.
