@@ -1,0 +1,2 @@
+[Interface]
+PrivateKey = SzcjbVA5QHhMMiR2UTghblI0JnpUNndCMUBoWTUjY0Yz
