@@ -12,10 +12,15 @@ I reviewed my own project as if it were someone else's. This page lists what I f
 
 ## How I tested the CI
 
-I opened a pull request with a fake private key. The CI found it, hid it in the logs, and GitHub blocked the merge.
+I opened a pull request with a fake private key.
+
+The CI failed, and GitHub blocked the merge:
+
+![Merge blocked](screenshots/ci-merge-blocked.PNG)
+
+The logs show why. The CI found the key and hid its value:
 
 ![Secret detected](screenshots/ci-secret-detected.png)
-![Merge blocked](screenshots/ci-merge-blocked.PNG)
 
 ## Known limits
 
