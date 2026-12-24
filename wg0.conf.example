@@ -3,10 +3,10 @@
 # Never publish your real wg0.conf
 
 [Interface]
-PrivateKey = <SERVER_PRIVATE_KEY_THERE>
+PrivateKey = <SERVER_PRIVATE_KEY>
 Address = 10.8.0.1/24
 ListenPort = 51820
 
 [Peer]
-PublicKey = <CLIENT_PUBLIC_KEY_THERE>
+PublicKey = <CLIENT_PUBLIC_KEY>
 AllowedIPs = 10.8.0.2/32
