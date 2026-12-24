@@ -2,13 +2,15 @@
 
 This document explains how this project was built, block by block. It covers the reasoning behind each decision, not just the commands that were run.
 
+Some choices were changed later, after I reviewed my own project. The problems and their fixes are listed in the [security review](SECURITY-REVIEW.md).
+
 ---
 
 ## Architecture overview
 
 ```
 +---------------------+         Internet             +-----------------------------------+
-|   Client PC         | <----(encrypted tunnel)----> |   GCP server (Cloud)              |
+|   Client PC         | <----(encrypted tunnel)----> |   GCP server (cloud)              |
 |   (Windows)         |      UDP port 51820          |   vpn-server                      |
 |                     |                              |   Ubuntu 22.04 LTS                |
 |   VPN IP: 10.8.0.2  |                              |   e2-micro, us-central1           |
@@ -36,7 +38,7 @@ Summary: a WireGuard VPN built from scratch, hosted on a Google Cloud VM, using 
 - NAT translates a private IP into a public IP and back, using a table that maps private IP plus port to public IP plus port. It blocks unsolicited incoming connections by default, which makes it harder to host a server from a home network.
 - CIDR notation, written as IP/n, where n is the number of fixed bits. /32 means one exact address, which is restrictive. /24 means 256 addresses. The smaller the number, the wider the range.
 
-### Why host on the Cloud instead of at home
+### Why host in the cloud instead of at home
 A home router's NAT blocks unsolicited incoming connections by default. A cloud server has a public IP that can be reached directly, with no need to work around NAT.
 
 ---
@@ -57,15 +59,9 @@ Oracle Cloud was considered first, since its Always Free tier is generous (4 OCP
 ### Note on cost estimation
 The GCP cost calculator always shows the raw list price, never the Always Free discount, which only applies on the actual bill. The estimate shown during setup should not be confused with the real cost.
 
-The account is currently in a 90-day free trial with 260 euros of credit. The billing account needs to be manually upgraded to a full account before October 15, 2026, so that Always Free takes over. Otherwise the resources stop when the trial ends.
+The account started with a 90-day free trial and 260 euros of credit. The billing account needs to be manually upgraded to a full account before the trial ends, so that Always Free takes over. Otherwise the resources stop.
 
-### Skills demonstrated
-- Navigating a cloud console: projects, billing, VM instances, networking
-- Understanding the difference between an internal GCP IP, a public IP, and a VPN IP: three different addresses on the same VM, each with a distinct role
-- Connecting through SSH from the browser, with the key managed automatically by GCP
-- Stopping the VM, rather than deleting it, between work sessions, for cost control and to reduce exposure before the server was fully secured
 
----
 
 ## Block 3: Linux administration
 
@@ -74,10 +70,7 @@ The account is currently in a 90-day free trial with 260 euros of credit. The bi
 - sudo: temporary privilege escalation, a security principle that avoids staying logged in as root at all times.
 - systemd and systemctl: managing background services (daemons) that keep running independently of a user session, which applies directly to WireGuard and Docker later on.
 
-### Example: permissions in practice
-Running `touch test.txt` inside `/etc` returned "Permission denied". The reason: `/etc` belongs to root, and a normal user has no write access there. Running `sudo touch test.txt` instead worked, and the resulting file was owned by root rather than the regular user, because root was the one technically executing the command.
 
----
 
 ## Block 4: Cryptography and a working VPN
 
@@ -116,7 +109,6 @@ AllowedIPs = 0.0.0.0/0
 Endpoint = <server public IP>:51820
 ```
 
-Note: AllowedIPs has a different meaning depending on where it is used. On the server, it defines which IP a given peer is allowed to use. On the client, it defines which traffic gets sent through the tunnel, in this case all of it, 0.0.0.0/0.
 
 ### Enabling internet access through the tunnel
 Without this step, the VPN works in the sense that pinging 10.8.0.1 succeeds, but the client loses internet access once connected, because the server does not know how to forward the packets onward.
@@ -130,6 +122,14 @@ A GCP rule allows inbound UDP on port 51820, currently open to 0.0.0.0/0 since t
 
 ### Verifying the encryption
 Traffic before and after enabling the VPN was compared using a Wireshark capture. Without the VPN, Wireshark decodes the packet all the way down to the application content, including readable HTTP text. With the VPN enabled, Wireshark recognizes the outer envelope as "WireGuard Protocol" but cannot decode anything past that: only raw, unreadable data. The proof is not the protocol label itself, but the fact that analysis stops there.
+
+Without the VPN:
+
+![Wireshark without the VPN](screenshots/wireshark-off.png)
+
+With the VPN:
+
+![Wireshark with the VPN](screenshots/wireshark-on.png)
 
 ### Test results
 - ping 10.8.0.1 (server VPN IP): 0% loss, about 109ms
@@ -145,7 +145,7 @@ Traffic before and after enabling the VPN was compared using a Wireshark capture
 No single layer of protection is relied upon. Several independent layers are stacked instead.
 
 ### Restricted SSH firewall
-The default rule, default-allow-ssh, allowed 0.0.0.0/0, which is too open and a target for constant automated scans. It was restricted to a personal IP (/32) plus Google's IAP range (35.235.240.0/20).
+The default rule, default-allow-ssh, allowed 0.0.0.0/0, which is too open and a target for constant automated scans. It was first restricted to a personal IP (/32) plus Google's IAP range (35.235.240.0/20). The personal IP was later removed, since it changes regularly, so only the IAP range remains.
 
 The IAP range is needed because the "Connect" button in the GCP console goes through Identity-Aware Proxy, not directly through a personal IP. Without that range, browser-based SSH access breaks.
 
@@ -156,14 +156,12 @@ This remains secure because there are two independent layers: the firewall contr
 # /etc/ssh/sshd_config
 PasswordAuthentication no
 ```
-Followed by `sudo systemctl restart ssh`.
-
-A mistake made during this step: the value was changed from yes to no, but the leading # was left in place, so the line stayed a comment and had no effect. The # has to be completely removed for the setting to apply.
+This was followed by `sudo systemctl restart ssh`.
 
 A safety rule that was followed throughout: always test a new SSH connection in a new tab before closing the current session, to avoid ever being locked out.
 
 ### fail2ban
-Watches /var/log/auth.log and automatically bans an IP after too many failed login attempts.
+fail2ban watches /var/log/auth.log and automatically bans an IP after too many failed login attempts.
 
 ```ini
 # /etc/fail2ban/jail.local
@@ -182,9 +180,6 @@ fail2ban was added even though SSH is already locked down with IP restriction an
 ### Automatic security updates
 unattended-upgrades is already active by default on GCP's Ubuntu image, confirmed by checking /etc/apt/apt.conf.d/20auto-upgrades.
 
-### Summary
-This block covered switching cloud providers based on real constraints, explaining the reasoning behind each networking and security choice rather than just following steps, validating the encryption empirically with Wireshark, applying layered security (firewall, keys, fail2ban, automatic updates), diagnosing and fixing configuration mistakes, and comparing free-tier providers with attention to cost and long-term maintenance.
-
 ---
 
 ## Block 6: Dockerizing the server
@@ -195,18 +190,27 @@ This block covered switching cloud providers based on real constraints, explaini
 
 ### Dockerfile
 ```dockerfile
+# Start from Ubuntu
 FROM ubuntu:22.04
-RUN apt update && apt install -y wireguard iproute2 iptables
-COPY wg0.conf /etc/wireguard/wg0.conf
-CMD wg-quick up wg0 && sleep infinity
+
+# Install the VPN tools
+RUN apt-get update && apt-get install -y --no-install-recommends wireguard-tools iproute2 iptables
+
+# Add our script
+COPY entrypoint.sh /entrypoint.sh
+
+# Run our script
+CMD ["bash", "/entrypoint.sh"]
 ```
+
+In the first version, wg0.conf was copied into the image, which meant the private key was stored in one of its layers. The file now stays on the server and is mounted in read-only mode when the container starts. The image was also reduced from 1.08GB to 269MB by installing only the required packages.
 
 ### Issue 1: the container stopped right after starting
 Symptom: `docker ps` showed nothing, and `docker ps -a` showed `Exited (0)`.
 
 Cause: a Docker container stops as soon as its main command (CMD) finishes. `wg-quick up wg0` configures the interface and then exits immediately. On a native install this is not a problem, since the interface stays up independently of the command. Inside a container, this becomes an issue.
 
-Fix: `&& sleep infinity` was added at the end of CMD to keep the container alive after configuration.
+Fix: `&& sleep infinity` was added at the end of CMD to keep the container alive after configuration. This logic was later moved to entrypoint.sh, which also closes the tunnel when the container stops.
 
 ### Issue 2: the tunnel worked (ping 10.8.0.1 succeeded) but there was no internet access (ping 8.8.8.8 failed)
 Cause: Docker's default network mode (bridge) gives each container its own isolated network namespace, with a virtual bridge (docker0) that adds an extra layer of NAT. WireGuard already handles its own routing and NAT, so stacking Docker's NAT on top created a conflict that broke internet routing. The IP forwarding enabled on the host in block 4 did not apply inside this isolated namespace.
@@ -215,7 +219,7 @@ An initial attempt, `--sysctl net.ipv4.ip_forward=1` at launch, enabled forwardi
 
 The fix that worked was `--network host`: the container shares the host VM's network stack directly, with no isolation and no virtual bridge. This is a documented tradeoff for cases like WireGuard that require low-level network access.
 
-### Final run command
+### Run command (before Docker Compose)
 ```bash
 sudo docker run -d --name wireguard-container \
   --cap-add=NET_ADMIN \
@@ -232,9 +236,6 @@ sudo docker run -d --name wireguard-container \
 - ping 8.8.8.8 (internet routing through the container): 0% loss, about 167ms
 - Slightly higher latency than the native version, since resources are now shared with Docker on a limited e2-micro VM
 
-### Why only the server is dockerized, not the Windows client
-The server needs to be reproducible and deployable elsewhere, on another VM or another cloud provider, which is exactly the problem Docker solves. The client is a personal machine, never redeployed anywhere else. In addition, Docker on Windows does not isolate the Windows kernel natively; it runs Linux containers inside a hidden lightweight Linux VM (WSL2 or Hyper-V), adding complexity and a performance cost with no real benefit here. Finally, there is no portability problem to solve on the client side, since the official WireGuard Windows application is already optimized natively. This reflects a general principle: Docker is used where it provides a real benefit, not applied by default to every component.
-
 ---
 
 ## Block 7: Docker Compose and monitoring (Prometheus and Grafana)
@@ -250,6 +251,7 @@ Node Exporter exposes system metrics (CPU, RAM, disk, network) on port 9100. Pro
 
 ### Final docker-compose.yml (4 services)
 ```yaml
+name: wireguard-docker
 services:
   wireguard:
     build: .
@@ -260,9 +262,10 @@ services:
       - /dev/net/tun
     network_mode: host
     restart: unless-stopped
-
+    volumes:
+      - /etc/wireguard/wg0.conf:/etc/wireguard/wg0.conf:ro
   node-exporter:
-    image: prom/node-exporter:latest
+    image: prom/node-exporter:v1.12.1
     container_name: node-exporter
     restart: unless-stopped
     network_mode: host
@@ -275,22 +278,27 @@ services:
       - '--path.procfs=/host/proc'
       - '--path.sysfs=/host/sys'
       - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
-
+      - '--web.listen-address=127.0.0.1:9100'
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.14.0
     container_name: prometheus
     restart: unless-stopped
     network_mode: host
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
-
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.listen-address=127.0.0.1:9090'
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:13.2.0
     container_name: grafana
     restart: unless-stopped
     network_mode: host
     volumes:
       - grafana-data:/var/lib/grafana
+    environment:
+      - GF_SERVER_HTTP_ADDR=10.8.0.1
 
 volumes:
   grafana-data:
@@ -307,27 +315,12 @@ scrape_configs:
       - targets: ['localhost:9100']
 ```
 
-### Issue 1: "wg0 already exists" in a restart loop
-Cause: `docker rm -f` kills a container abruptly, without letting it run any cleanup such as `wg-quick down`. Because of `network_mode: host`, the wg0 interface had been created directly on the host, and it remained active after the container was removed.
-
-Diagnosis: `docker logs` combined with `ip a | grep wg0`.
-
-Fix: `sudo ip link delete dev wg0` to remove it manually. From that point on, `docker compose down` was used for a clean stop instead of `rm -f`, for any container that leaves network state behind.
-
-### Issue 2: Prometheus and Grafana became unreachable from the browser (timeout)
-Cause: the home IP address had changed between two sessions (from 128.78.108.71 to 80.215.84.81), so the firewall rule, still pointing to the old IP, blocked the connection.
-
-Fix: the firewall rules were updated with the new IP.
-
-A possible improvement identified: exposing monitoring tools only through the VPN's private IP (10.8.0.1:9090 and :3000) instead of the public IP. This would avoid updating firewall rules every time the IP changes, and it reduces the attack surface.
-
-### Issue 3: "grafana-cli" not found when resetting the admin password
-Cause: the command was renamed in recent Grafana versions (v13.2.0 in this case).
-
-Fix: `sudo docker exec -it grafana grafana cli admin reset-admin-password <password>`, using "grafana cli" as two words rather than "grafana-cli".
-
 ### Result
 The "Node Exporter Full" community dashboard (ID 1860) was imported and is functional, showing in real time: 2 CPU cores, 958 MiB total RAM, uptime, and system load, along with the network interfaces ens4 (physical), wg0 (VPN), docker0 (Docker's default bridge, present but unused since `--network host` is used), and lo (loopback).
+
+![Services running](screenshots/services.png)
+
+![Grafana dashboard](screenshots/grafana.png)
 
 One point worth monitoring: RAM usage sits around 80% with 4 containers running on a VM that only has 1GB of RAM. This is a real constraint of the free tier if additional services are added later.
 
@@ -373,4 +366,12 @@ Resilience under real conditions: after the crash and the full VM restart, all f
 Kubernetes, even in its lightweight k3s form, is not viable on an e2-micro VM (1GB RAM) once it is already running WireGuard and the full monitoring stack. This is not a failure of the project; it is a technical conclusion reached through an actual test rather than a theoretical assumption.
 
 ### What would be required for it to work
-A VM with at least 2GB of RAM, which means stepping outside the e2-micro free tier, and ideally several nodes, since Kubernetes is designed to tolerate node failure and balance load across a cluster. A single-node cluster only uses a small fraction of what Kubernetes is built for.
+A VM with at least 2GB of RAM would be needed, which means stepping outside the e2-micro free tier, and ideally several nodes, since Kubernetes is designed to tolerate node failure and balance load across a cluster. A single-node cluster only uses a small fraction of what Kubernetes is built for.
+
+---
+
+## End of version 1
+
+This is everything that was done for the first version: a working WireGuard VPN on a cloud server, hardened, running in Docker, and monitored with Prometheus and Grafana. Kubernetes was tested but not kept.
+
+The next version will continue below, starting with block 9.
