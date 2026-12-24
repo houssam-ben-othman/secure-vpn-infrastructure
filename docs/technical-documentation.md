@@ -322,7 +322,7 @@ The "Node Exporter Full" community dashboard (ID 1860) was imported and is funct
 
 ![Grafana dashboard](screenshots/grafana.png)
 
-One point worth monitoring: RAM usage sits around 80% with 4 containers running on a VM that only has 1GB of RAM. This is a real constraint of the free tier if additional services are added later.
+At the start of the graph, there is a peak, and then everything is stable. The server was very slow because its 1GB of RAM was almost full. A Google program installed on the VM, the Ops Agent, was already doing the same job as Prometheus. It was disabled to free some RAM, and 1GB of swap was added as a backup. After that, the server ran correctly.
 
 ---
 
