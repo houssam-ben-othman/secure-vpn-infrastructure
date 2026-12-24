@@ -9,7 +9,7 @@ permissions: # With what rights?
   contents: read # Read the project, but never change it
 
 jobs: # What to do, and where?
-  checks: # Name of the job
+  ci: # Name of the job
     runs-on: ubuntu-latest # On a new Ubuntu machine lent by GitHub
     steps:
       - name: Download the project
