@@ -1,0 +1,41 @@
+# === WireGuard secrets: NEVER COMMIT ===
+wg0.conf
+*.conf
+!*.conf.example
+privatekey
+publickey
+*.key
+
+# === Private SSH keys ===
+id_rsa
+id_ed25519
+id_ecdsa
+*.pem
+*.ppk
+
+# === Certificates ===
+*.crt
+*.p12
+*.pfx
+
+# === Git credentials ===
+.git-credentials
+.netrc
+
+# === Environment variables and other secrets ===
+.env
+.env.*
+secrets/
+private/
+
+# === Temporary editor files ===
+*.swp
+*~
+*.bak
+
+# === System files ===
+.DS_Store
+Thumbs.db
+
+# === Logs ===
+*.log

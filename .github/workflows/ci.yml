@@ -1,0 +1,27 @@
+name: CI
+
+on: # When?
+  pull_request: # On each pull request
+  push:
+    branches: [main] # On each push to main
+
+permissions: # With what rights?
+  contents: read # Read the project, but never change it
+
+jobs: # What to do, and where?
+  ci: # Name of the job
+    runs-on: ubuntu-latest # On a new Ubuntu machine lent by GitHub
+    steps:
+      - name: Download the project
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # Full history, to find old secrets too
+
+      - name: Look for secrets
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --verbose
+
+      - name: Check the Dockerfile
+        run: docker run --rm -i hadolint/hadolint:v2.17.0 hadolint --ignore DL3008 --failure-threshold warning - < Dockerfile
+
+      - name: Check the Compose file
+        run: docker compose config --quiet
