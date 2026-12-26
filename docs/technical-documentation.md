@@ -291,7 +291,7 @@ services:
       - '--storage.tsdb.path=/prometheus'
       - '--web.listen-address=127.0.0.1:9090'
   grafana:
-    image: grafana/grafana:13.2.0
+    image: grafana/grafana:13.2.9
     container_name: grafana
     restart: unless-stopped
     network_mode: host
